@@ -1,0 +1,99 @@
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8088}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - api
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      API_ORIGIN: http://api:8080
+      NODE_ENV: production
+    depends_on:
+      - api
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/club_fund
+      DB_USERNAME: club_fund_app
+      DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_TTL: ${JWT_TTL:-PT48H}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRINGDOC_API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+      SPRINGDOC_SWAGGER_UI_ENABLED: ${API_DOCS_ENABLED:-false}
+      APP_BOOTSTRAP_PHONE: ${APP_BOOTSTRAP_PHONE:?Set APP_BOOTSTRAP_PHONE in .env}
+      APP_BOOTSTRAP_NAME: ${APP_BOOTSTRAP_NAME:?Set APP_BOOTSTRAP_NAME in .env}
+      APP_BOOTSTRAP_PASSWORD: ${APP_BOOTSTRAP_PASSWORD:?Set APP_BOOTSTRAP_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  runtime-role:
+    image: postgres:16-alpine
+    restart: "no"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - psql -v ON_ERROR_STOP=1 -v app_password="$$APP_DB_PASSWORD" -f /scripts/bootstrap-runtime-role.sql
+    environment:
+      PGHOST: db
+      PGDATABASE: club_fund
+      PGUSER: club_fund
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+    volumes:
+      - ./database/bootstrap-runtime-role.sql:/scripts/bootstrap-runtime-role.sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  migrate:
+    build: ./backend
+    restart: "no"
+    command: ["--spring.main.web-application-type=none"]
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/club_fund
+      DB_USERNAME: club_fund
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_TTL: ${JWT_TTL:-PT48H}
+      APP_BOOTSTRAP_PHONE: ${APP_BOOTSTRAP_PHONE:?Set APP_BOOTSTRAP_PHONE in .env}
+      APP_BOOTSTRAP_NAME: ${APP_BOOTSTRAP_NAME:?Set APP_BOOTSTRAP_NAME in .env}
+      APP_BOOTSTRAP_PASSWORD: ${APP_BOOTSTRAP_PASSWORD:?Set APP_BOOTSTRAP_PASSWORD in .env}
+    depends_on:
+      runtime-role:
+        condition: service_completed_successfully
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: club_fund
+      POSTGRES_USER: club_fund
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U club_fund -d club_fund"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

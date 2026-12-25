@@ -1,0 +1,17 @@
+services:
+  proxy:
+    ports:
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN to the public DNS name}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL for certificate notices}
+    volumes:
+      - ./Caddyfile.production:/etc/caddy/Caddyfile:ro
+
+  api:
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      COOKIE_SECURE: "true"
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"

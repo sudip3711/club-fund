@@ -1,0 +1,16 @@
+.env
+.env.local
+backend/.env
+.idea/
+.DS_Store
+node_modules/
+.next/
+out/
+dist/
+coverage/
+target/
+frontend/tsconfig.tsbuildinfo
+*.log
+*.jar
+*.class
+data/

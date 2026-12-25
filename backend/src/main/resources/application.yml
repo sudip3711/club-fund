@@ -1,0 +1,69 @@
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:true}
+        path: /
+  error:
+    include-message: never
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  config:
+    import:
+      - optional:file:backend/.env[.properties]
+      - optional:file:.env[.properties]
+  application:
+    name: club-fund-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/club_fund}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: true
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    time-zone: UTC
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: club-fund-api
+    audience: club-fund-web
+    ttl: ${JWT_TTL:PT48H}
+  cookie:
+    secure: ${COOKIE_SECURE:true}
+    name: auth_token
+  bootstrap:
+    phone: ${APP_BOOTSTRAP_PHONE:}
+    name: ${APP_BOOTSTRAP_NAME:}
+    password: ${APP_BOOTSTRAP_PASSWORD:}
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  oauth:
+    google:
+      enabled: ${GOOGLE_OAUTH_ENABLED:true}
+      client-id: ${GOOGLE_CLIENT_ID:}
+      client-secret: ${GOOGLE_CLIENT_SECRET:}
+      redirect-uri: ${GOOGLE_OAUTH_REDIRECT_URI:http://localhost:3000/api/v1/login/oauth2/code/google}
